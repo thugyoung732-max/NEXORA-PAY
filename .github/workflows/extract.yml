@@ -1,0 +1,47 @@
+name: Extract App Source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          set -e
+          ZIP="INSTANT-PAYMENT.APP-main(2).zip"
+
+          test -f "$ZIP"
+          mkdir -p /tmp/nexora
+          unzip -q "$ZIP" -d /tmp/nexora
+
+          ROOT=$(find /tmp/nexora -mindepth 1 -maxdepth 1 -type d | head -n 1)
+
+          if [ -z "$ROOT" ]; then
+            ROOT="/tmp/nexora"
+          fi
+
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='node_modules' \
+            "$ROOT"/ ./
+
+          rm -f "$ZIP"
+
+      - name: Save extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract NEXORA-PAY source code" || exit 0
+          git push
